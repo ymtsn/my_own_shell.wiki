@@ -21,11 +21,12 @@ This is the simple imitation of bash.
 		- [executer](#executer-1)
 
 ## シェルとは？
-OSが提供する、ユーザーが入力したのコマンドの読み込み、評価、実行、結果表示を繰り返すプログラム。
+シェルはOSのユーザーインターフェース。
+シェルはユーザーが制御端末に入力したコマンドの読み込み、OSに実行を依頼し、OSの命令結果を表示する。
 
 ## 処理の流れ
-字句解析器(lexerまたはtokenizer)：ユーザーが入力したコマンド列を単語（token）ごとに分解します。  
-構文解析(Parser):単語を文法規則に基づいた木構造（構文木）に展開します。  
+字句解析器(lexerまたはtokenizer)：ユーザーが制御端末に入力したコマンド列を単語（token）ごとに分解します。  
+構文解析(Parser):単語を文法規則に基づいた構文木に展開します。  
 実行(Executer):構文木をもとに、シェルのもつリダイレクト・パイプと行った機能と合わせて実行します。  
 
 ```mermaid
@@ -34,7 +35,7 @@ A[Lexer]-->B[Parser]-->C[Executer]-- Loop -->A
 ```
 
 ## myshの構文木
-posixのshell grammerを参考に、同じ階層をsibling、子階層をchildとした木構造にしました。  
+posixのshell grammerを参考に、同じ階層をsibling、子階層をchildとしたリスト構造にしました。  
 コマンドにパイプ(|)が含まれる場合は、別のPIPELINEを頂点とするノードが連結されます。  
 ```mermaid
 flowchart TD
