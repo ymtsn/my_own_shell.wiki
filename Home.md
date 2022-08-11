@@ -31,38 +31,19 @@ This is the simple imitation of bash.
 
 ```mermaid
 flowchart LR
-A[Lexer]-->B[Parser]-->C[Executer]-- Loop -->A
-```
-
-## myshの構文木
-posixのshell grammerを参考に、同じ階層をsibling、子階層をchildとしたリスト構造にしました。  
-コマンドにパイプ(|)が含まれる場合は、別のPIPELINEを頂点とするノードが連結されます。  
-```mermaid
-flowchart TD
-A[SIMPLE_CMD or PIPELINE] --> |child|B[CMD_PREFIX_HEAD]
-B --> |sibling|C[CMD_WORD_HEAD]
-C --> |sibling|D[CMD_SUFFIX_HEAD]
-B --> |child|E[CMD_PREFIX]
-C --> |child|F[CMD_WORD]
-D --> |child|G[CMD_SUFFIX]
-E --> |child|H[IO_REDIRECT]
-G --> |child|I[IO_REDIRECT]
-E --> |sibling|J[2nd CMD_PREFIX and so forth]
-D --> |sibling|K[2nd CMD_SUFFIX and so forth]
-A --> |sibling|L[PIPELINE and so forth]
+A[Lexer]-->B[Parser]-->C[Executer]--端末への文字入力-->A
 ```
 
 ### lexer
 空白を取り除き単語ごとの線形リストを作成します。  
-単語の種類についてはposix grammerを参考に以下の種類に分類しました。
 ```c
 typedef struct s_token{
 	e_token_type	type;
-	char			*value;
+	char		*value;
 	struct s_token	*next;
 }	t_token;
 ```
-
+####単語の分類
 |     |     |
 | :-- | :-- |
 | DLESS | << |
@@ -106,6 +87,51 @@ sequenceDiagram
 ```
 
 ### parser
+
+Parser
+再帰下降分析によりトークンリストをシェル文法で解釈可能か解析し、コマンドリストを作成する。  
+コマンドリストは、SIMPLECOMMANDまたはPIPELINEを頂点として、  
+CMD_PREFIX（入出力制御の部）、CMD_WORD（命令の部）、CMD_SUFFIX（入出力制御・コマンド引数の部）を持つように構成される。  
+
+KeyWord  
+BNF記法：コンピューター言語などの文法の構造を表現する方法。  
+左辺を右辺に置き換えることを終端まで繰り返すことができれば、単語の列は文法のルールに適合している。  
+また、左辺を右辺に重複して記載することで再帰的な定義を行うことができる。  
+再帰下降分析：入力された未知の字句が、BNFで表現される置き換え・再帰の関係のルールに従っているか解析する。  
+実装では、BNFの左辺の記号に対応する関数が、右辺の関数を呼び出す（下降）、右辺の関数が左辺の関数を呼び出す（再帰）ように構成する。  
+
+下記はPOSIXのShellgrammerより一部抜粋したBNF。「|」はORを表す。　  
+処理を逐次言葉にすると、  
+prefixはredirectに展開。  
+redirectはio_file単体またはIO_NUMBER＋io_fileに展開。  
+io_fileは各種リダイレクタとfilenameに展開、filenameは最終的にWORDに展開される。  
+さらにprefixは再帰的な定義されており、リダイレクト処理を更に続けて記述することは許容されている。  
+```
+cmd_prefix       :            io_redirect
+                 | cmd_prefix io_redirect
+io_redirect      :           io_file
+                 | IO_NUMBER io_file
+io_file　　　　　　　　　　　　　　　　　　　　: '<'       filename
+                 | LESSAND   filename
+                 | '>'       filename
+                 | GREATAND  filename
+                 | DGREAT    filename
+                 | LESSGREAT filename
+filename         : WORD
+```
+#### parserの返す構文リスト
+```mermaid
+flowchart TD
+A[SIMPLE_CMD or PIPELINE] --> |child|B[CMD_PREFIX]
+B --> |sibling|C[CMD_WORD]
+C --> |sibling|D[CMD_SUFFIX]
+B --> |child|E[IO_REDIRECT]
+D --> |child|G[IO_REDIRECT or WORD]
+E --> |child|J[2nd IO_REDIRECT and so forth]
+G --> |sibling|K[2nd IO_REDIRECT or WORD and so forth]
+A --> |sibling|L[PIPELINE and so forth]
+```
+
 ```mermaid
 sequenceDiagram
     participant parser
@@ -144,8 +170,7 @@ B --yes--> C[simple_command]
 B --no--> D[pipeline]
 ```
 
-
-## SimpleCoomand
+#### SimpleCoomand
 パイプラインを持たない場合は、forkで子プロセスを作成し、子プロセスでリダイレクト処理（後述）を実行してexecveします。
 ```mermaid
 sequenceDiagram
