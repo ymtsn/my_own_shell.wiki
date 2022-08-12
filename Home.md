@@ -89,15 +89,22 @@ sequenceDiagram
 ### parser
 
 Parser
-再帰下降分析によりトークンリストをシェル文法で解釈可能か解析し、コマンドリストを作成する。  
-コマンドリストは、SIMPLECOMMANDまたはPIPELINEを頂点として、  
-CMD_PREFIX（入出力制御の部）、CMD_WORD（命令の部）、CMD_SUFFIX（入出力制御・コマンド引数の部）を持つように構成される。  
+再帰下降分析によりトークンリストをシェル文法で解釈可能か解析し、  
+文法として正しい場合、コマンドのリストを作成する。  
+コマンドリストは、以下の要素からなる（構成は下記図）
+- （頂点）SIMPLECOMMANDまたはPIPELINE  
+- CMD_PREFIX（入出力制御の部）  
+- CMD_WORD（命令の部）  
+- CMD_SUFFIX（入出力制御・コマンド引数の部）を持つように構成される。  
 
 KeyWord  
-BNF記法：コンピューター言語などの文法の構造を表現する方法。  
-左辺を右辺に置き換えることを終端まで繰り返すことができれば、単語の列は文法のルールに適合している。  
+- BNF記法：  
+コンピューター言語などの文法の構造を表現する方法。  
+非終端記号と終端記号で構成される。単語列を左辺を右辺に置き換えることを終端まで繰り返すことができれば、  
+単語の列は文法のルールに適合していると判定できる。  
 また、左辺を右辺に重複して記載することで再帰的な定義を行うことができる。  
-再帰下降分析：入力された未知の字句が、BNFで表現される置き換え・再帰の関係のルールに従っているか解析する。  
+- 再帰下降分析：  
+入力された未知の字句が、BNFで表現される置き換え・再帰の関係のルールに従っているか解析する。  
 実装では、BNFの左辺の記号に対応する関数が、右辺の関数を呼び出す（下降）、右辺の関数が左辺の関数を呼び出す（再帰）ように構成する。  
 
 下記はPOSIXのShellgrammerより一部抜粋したBNF。「|」はORを表す。　  
@@ -107,9 +114,9 @@ redirectはio_file単体またはIO_NUMBER＋io_fileに展開。
 io_fileは各種リダイレクタとfilenameに展開、filenameは最終的にWORDに展開される。  
 さらにprefixは再帰的な定義されており、リダイレクト処理を更に続けて記述することは許容されている。  
 ```
-cmd_prefix       :            io_redirect
+cmd_prefix       : io_redirect
                  | cmd_prefix io_redirect
-io_redirect      :           io_file
+io_redirect      : io_file
                  | IO_NUMBER io_file
 io_file　　　　　　　　　　　　　　　　　　　　: '<'       filename
                  | LESSAND   filename
@@ -119,7 +126,7 @@ io_file　　　　　　　　　　　　　　　　　　　　: '<'       f
                  | LESSGREAT filename
 filename         : WORD
 ```
-#### parserの返す構文リスト
+#### parserの返すコマンドリスト
 ```mermaid
 flowchart TD
 A[SIMPLE_CMD or PIPELINE] --> |child|B[CMD_PREFIX]
@@ -128,10 +135,10 @@ C --> |sibling|D[CMD_SUFFIX]
 B --> |child|E[IO_REDIRECT]
 D --> |child|G[IO_REDIRECT or WORD]
 E --> |child|J[2nd IO_REDIRECT and so forth]
-G --> |sibling|K[2nd IO_REDIRECT or WORD and so forth]
+G --> |child|K[2nd IO_REDIRECT or WORD and so forth]
 A --> |sibling|L[PIPELINE and so forth]
 ```
-
+parserの処理の流れ
 ```mermaid
 sequenceDiagram
     participant parser
@@ -141,17 +148,17 @@ sequenceDiagram
     participant cmd_word
     participant io_redirect
     participant io_number
-    participant io_file
-    participant filename
+    participant io_file(io_here)
+    participant filename(hereend)
 parser->>pipeline:token
 pipeline->>simple_command: token
 simple_command->>cmd_suf(pre)fix: token
 cmd_suf(pre)fix->>io_redirect: token
 io_redirect->>io_number: token
-io_number->>io_file : token
-io_file->>filename : token
-filename->>io_file : cmdlst
-io_file->>io_number : cmdlst
+io_number->>io_file(io_here) : token
+io_file(io_here)->>filename(hereend) : token
+filename(hereend)->>io_file(io_here) : cmdlst
+io_file(io_here)->>io_number : cmdlst
 io_number->>io_redirect : cmdlst
 io_redirect->>cmd_suf(pre)fix : cmdlst
 cmd_suf(pre)fix->>simple_command : cmdlst
