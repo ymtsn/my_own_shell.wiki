@@ -126,7 +126,7 @@ io_file　　　　　　　　　　　　　　　　　　　　: '<'       f
                  | LESSGREAT filename
 filename         : WORD
 ```
-#### parserの返すコマンドリスト
+#### parser_return_val
 ```mermaid
 flowchart TD
 A[SIMPLE_CMD or PIPELINE] --> |child|B[CMD_PREFIX]
